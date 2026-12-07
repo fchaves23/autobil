@@ -529,3 +529,25 @@ a.btn { text-decoration: none; }
   font-size: 13px; font-weight: 600; text-align: center;
   padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
 }
+
+/* Paywall */
+.paywall { gap: 18px; }
+.paywall-hero { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: -12px; }
+.paywall-hero h2 { font-size: 22px; font-weight: 800; }
+.paywall-hero p { color: var(--ink-2); max-width: 40ch; }
+.paywall-crown { width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #ffb224, #ff8a3d); box-shadow: 0 10px 24px rgba(255, 150, 40, 0.35); }
+.paywall-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.paywall-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; font-weight: 600; }
+.paywall-list li svg { color: var(--good); flex-shrink: 0; margin-top: 2px; }
+.paywall-list em { font-style: normal; color: var(--muted); font-weight: 500; }
+.paywall-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.paywall-plan { position: relative; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; padding: 16px 14px 14px; border-radius: 16px; border: 2px solid var(--line); background: var(--surface); }
+.paywall-plan[aria-checked='true'] { border-color: var(--primary); background: var(--primary-soft); }
+.paywall-plan strong { font-size: 15px; }
+.paywall-price { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+.paywall-tag { position: absolute; top: -10px; right: 10px; background: var(--amber); color: #3a2600; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; }
+.paywall-cta { height: 52px; font-size: 16px; }
+.lock-chip { display: inline-flex; align-items: center; gap: 4px; }
+.locked-screen { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 32px 18px; }
+.locked-screen h2 { font-size: 22px; font-weight: 800; }
+.locked-screen p { color: var(--ink-2); max-width: 42ch; }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { ChartColumn, FileSpreadsheet, FileText, MapPinned } from 'lucide-react'
+import { ChartColumn, FileSpreadsheet, FileText, Lock, MapPinned } from 'lucide-react'
+import type { PaywallReason } from '../lib/plans'
 import { buckets, byCategory, consumption, costPerKm, daysInRange, inRange, sumBy, type Group } from '../lib/calc'
 import { addDays, addMonths, brl, dateFull, num, toISODate, today } from '../lib/format'
 import { NOT_FUEL, type Entry, type EntryKind, type Trip, type Vehicle } from '../lib/types'
@@ -22,6 +23,8 @@ const PRESETS: { id: Preset; label: string }[] = [
   { id: 'year', label: 'Este ano' },
   { id: 'custom', label: 'Personalizado' },
 ]
+
+const LOCKED_PRESETS: Preset[] = ['6m', '12m', 'year', 'custom']
 
 const GROUP_LABEL: Record<Group, string> = { day: 'Dia', week: 'Semana', month: 'Mês' }
 
@@ -62,17 +65,23 @@ export function Reports({
   trips,
   vehicle,
   initialTrip,
+  premium = true,
+  onLocked,
 }: {
   entries: Entry[]
   trips: Trip[]
   vehicle: Vehicle | null
   initialTrip: string | null
+  premium?: boolean
+  onLocked?: (reason: PaywallReason) => void
 }) {
   const [tripFilter, setTripFilter] = useState<string>(initialTrip ?? 'all')
   const [exporting, setExporting] = useState<'xlsx' | 'pdf' | null>(null)
   const [exportError, setExportError] = useState('')
   const trip = trips.find((t) => t.id === tripFilter) ?? null
-  const [preset, setPreset] = useState<Preset>('6m')
+  // No Gratuito: só até os últimos 3 meses
+  const [preset, setPreset] = useState<Preset>(premium ? '6m' : '3m')
+  const lockedPreset = (id: Preset) => !premium && LOCKED_PRESETS.includes(id)
   const [custom, setCustom] = useState<[string, string]>(() => presetRange('30d'))
   const [groupChoice, setGroupChoice] = useState<Group | null>(null)
   const [kind, setKind] = useState<KindFilter>('all')
@@ -154,10 +163,10 @@ export function Reports({
       <div className="section-head" style={{ flexWrap: 'wrap' }}>
         <h1 className="page-title">Relatórios</h1>
         <div className="share-actions">
-          <button className="btn btn-sm btn-ghost" disabled={!list.length || !!exporting} onClick={() => runExport('xlsx')}>
+          <button className="btn btn-sm btn-ghost" disabled={!list.length || !!exporting} onClick={() => (premium ? runExport('xlsx') : onLocked?.('exportar'))}>
             <FileSpreadsheet size={16} /> {exporting === 'xlsx' ? 'Gerando…' : 'Excel'}
           </button>
-          <button className="btn btn-sm btn-ghost" disabled={!list.length || !!exporting} onClick={() => runExport('pdf')}>
+          <button className="btn btn-sm btn-ghost" disabled={!list.length || !!exporting} onClick={() => (premium ? runExport('pdf') : onLocked?.('exportar'))}>
             <FileText size={16} /> {exporting === 'pdf' ? 'Gerando…' : 'PDF'}
           </button>
         </div>
@@ -191,10 +200,12 @@ export function Reports({
               className="chip"
               aria-pressed={preset === p.id}
               onClick={() => {
+                if (lockedPreset(p.id)) return onLocked?.('relatorios')
                 setPreset(p.id)
                 setGroupChoice(null)
               }}
             >
+              {lockedPreset(p.id) && <Lock size={12} style={{ marginRight: 4, verticalAlign: -1 }} />}
               {p.label}
             </button>
           ))}

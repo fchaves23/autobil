@@ -1,5 +1,6 @@
 import type { Entry, EntryInput, Invite, Member, Profile, Reminder, ReminderInput, Role, Settlement, SettlementInput, Trip, TripInput, Vehicle, VehicleInput } from './types'
 import type { AdminOverview, AdminUser, AdminVehicle } from './admin-types'
+import type { MyPlan, PlanId } from './plans'
 import { createSupabaseApi } from './api-supabase'
 import { createDemoApi } from './api-demo'
 
@@ -59,6 +60,10 @@ export interface Api {
   adminVehicles(): Promise<AdminVehicle[]>
   adminSetUserDisabled(userId: string, disabled: boolean): Promise<void>
   adminDeleteUser(userId: string): Promise<void>
+  adminSetPlan(userId: string, plan: PlanId, months?: number): Promise<void>
+  // Planos
+  myPlan(): Promise<MyPlan>
+  myPremiumVehicles(): Promise<string[]>
 }
 
 const url = import.meta.env.VITE_SUPABASE_URL

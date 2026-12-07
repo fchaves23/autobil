@@ -65,7 +65,7 @@ function isMember(vid: string) {
 function seed(user: Profile) {
   let s = 7
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647)
-  const driver: Profile = { id: 'demo-driver', name: 'Marina (exemplo)', email: 'marina@exemplo.com' }
+  const driver: Profile = { id: 'demo-driver', name: 'Marina Alves', email: 'marina@exemplo.com' }
   store.profiles.push(driver)
 
   const v: Vehicle = {
@@ -111,6 +111,19 @@ function seed(user: Profile) {
   r('Rodízio de pneus', 10000, null, 38200, 0)
   r('Revisão anual', null, 12, null, -100)
   r('Licenciamento', null, 12, null, -130)
+
+  // Viagem em andamento nas últimas ~3 semanas, para as telas de Viagens e Acerto
+  const tripStart = toISODate(addDays(new Date(), -20))
+  const trip: Trip = {
+    id: id(), vehicle_id: v.id, name: 'Férias no Sul', start_date: tripStart, end_date: null,
+    notes: 'Curitiba, Floripa e Serra Gaúcha', participants: [], created_at: now(),
+  }
+  store.trips.push(trip)
+  store.entries.forEach((e) => {
+    if (e.vehicle_id === v.id && e.date >= tripStart) e.trip_id = trip.id
+  })
+  add({ kind: 'expense', date: toISODate(addDays(new Date(), -6)), amount: 86.4, category: 'Pedágio', description: 'Régis Bittencourt', trip_id: trip.id, paid_by: driver.id, user_id: driver.id })
+  add({ kind: 'expense', date: toISODate(addDays(new Date(), -3)), amount: 45, category: 'Estacionamento', description: 'Gramado', trip_id: trip.id, paid_by: driver.id, user_id: driver.id })
 }
 
 export function createDemoApi(): Api {
@@ -329,6 +342,15 @@ export function createDemoApi(): Api {
     },
     async adminDeleteUser() {
       throw new Error('Painel indisponível no modo demonstração.')
+    },
+    async adminSetPlan() {
+      throw new Error('Painel indisponível no modo demonstração.')
+    },
+    async myPlan() {
+      return { plan: 'yearly' as const, premium: true, period_end: null }
+    },
+    async myPremiumVehicles() {
+      return ['*']
     },
 
     async listSettlements(vid) {

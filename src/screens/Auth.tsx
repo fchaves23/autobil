@@ -6,11 +6,11 @@ import { Field, Logo } from '../components/ui'
 
 type Mode = 'signin' | 'signup' | 'reset'
 
-export function Auth() {
+export function Auth({ initialMode, onBack }: { initialMode?: 'signin' | 'signup'; onBack?: () => void } = {}) {
   const [code, setCode] = useState(() => getPendingCode() ?? '')
   const [showCode, setShowCode] = useState(() => !!getPendingCode())
   // Quem chega com código geralmente é motorista novo: abre direto em "Criar conta"
-  const [mode, setMode] = useState<Mode>(() => (getPendingCode() ? 'signup' : 'signin'))
+  const [mode, setMode] = useState<Mode>(() => (getPendingCode() ? 'signup' : initialMode ?? 'signin'))
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -70,6 +70,11 @@ export function Auth() {
           <div className="topbar-brand" style={{ marginBottom: 12 }}>
             <Logo size={38} />
           </div>
+          {onBack && (
+            <button type="button" className="link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={onBack}>
+              ← Conheça o Autobil
+            </button>
+          )}
           <div>
             <h2>{mode === 'signin' ? 'Entrar' : mode === 'signup' ? 'Criar conta' : 'Recuperar senha'}</h2>
             <p className="ink-2" style={{ marginTop: 4 }}>

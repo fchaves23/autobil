@@ -1,5 +1,6 @@
 import { createClient, type User } from '@supabase/supabase-js'
 import type { AdminOverview, AdminUser, AdminVehicle } from './admin-types'
+import { PAYWALL_COPY, limitReason, openPaywall, type MyPlan } from './plans'
 import type { Api, VehicleWithRole } from './api'
 import type { Entry, Member, Profile, Reminder, Settlement, Trip, Vehicle } from './types'
 
@@ -16,8 +17,16 @@ function friendly(message: string): string {
   return message
 }
 
+// Limite do plano atingido: abre o paywall e devolve uma mensagem amigável
+function planError(message: string): string | null {
+  const reason = limitReason(message)
+  if (!reason) return null
+  openPaywall(reason)
+  return PAYWALL_COPY[reason].title
+}
+
 function check<R extends { data: unknown; error: { message: string } | null }>(res: R): NonNullable<R['data']> {
-  if (res.error) throw new Error(friendly(res.error.message))
+  if (res.error) throw new Error(planError(res.error.message) ?? friendly(res.error.message))
   return (res.data ?? []) as NonNullable<R['data']>
 }
 
@@ -305,6 +314,23 @@ export function createSupabaseApi(url: string, key: string): Api {
 
     async adminDeleteUser(userId) {
       check(await sb.rpc('admin_delete_user', { uid: userId }))
+    },
+
+    async adminSetPlan(userId, plan, months) {
+      check(await sb.rpc('admin_set_plan', { uid: userId, new_plan: plan, months: months ?? null }))
+    },
+
+    async myPlan() {
+      const { data, error } = await sb.rpc('my_plan')
+      // Sem a atualização 006 do banco, todo mundo usa tudo (como antes)
+      if (error || !data) return { plan: 'founder', premium: true, period_end: null }
+      return data as MyPlan
+    },
+
+    async myPremiumVehicles() {
+      const { data, error } = await sb.rpc('my_premium_vehicles')
+      if (error) return ['*'] // sem a 006: trata todos como completos
+      return (data as (string | { my_premium_vehicles: string })[]).map((x) => (typeof x === 'string' ? x : x.my_premium_vehicles))
     },
 
     async listTrips(vehicleId) {

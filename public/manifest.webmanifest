@@ -2,7 +2,7 @@
   "name": "Autobil — gastos do carro",
   "short_name": "Autobil",
   "description": "Controle de abastecimentos, despesas e manutenções do seu carro, com motoristas compartilhados.",
-  "start_url": "/",
+  "start_url": "/entrar",
   "display": "standalone",
   "background_color": "#F5F7FB",
   "theme_color": "#3A5BFF",

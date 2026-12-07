@@ -3,6 +3,7 @@ import { CarFront, RefreshCw, Search, ShieldCheck, UserX, UserCheck } from 'luci
 import { api } from '../lib/api'
 import type { AdminOverview, AdminUser, AdminVehicle } from '../lib/admin-types'
 import { brl, num } from '../lib/format'
+import { PLAN_LABEL, type PlanId } from '../lib/plans'
 import { Avatar } from '../components/Avatar'
 import { DeleteButton, Spinner } from '../components/ui'
 
@@ -82,6 +83,13 @@ export function Admin({ currentUserId, onToast }: { currentUserId: string; onToa
           <span className="hint">+{overview.users_30d} em 30 dias · {overview.active_7d} ativos na semana</span>
         </div>
         <div className="stat">
+          <span className="stat-label">Assinantes</span>
+          <span className="stat-value">{num((overview.paying_monthly ?? 0) + (overview.paying_yearly ?? 0))}</span>
+          <span className="hint">
+            {overview.paying_monthly ?? 0} mensais · {overview.paying_yearly ?? 0} anuais · {overview.founders ?? 0} fundadores
+          </span>
+        </div>
+        <div className="stat">
           <span className="stat-label">Carros</span>
           <span className="stat-value">{num(overview.vehicles)}</span>
           <span className="hint">{overview.trips} viagens</span>
@@ -136,10 +144,34 @@ export function Admin({ currentUserId, onToast }: { currentUserId: string; onToa
                     </span>
                   </span>
                   {u.is_admin && <span className="badge ok">Admin</span>}
+                  {u.plan && (
+                    <span className={`badge ${u.plan === 'free' ? 'neutral' : 'soon'}`}>
+                      {PLAN_LABEL[u.plan as PlanId] ?? u.plan}
+                      {u.plan_until && (u.plan === 'monthly' || u.plan === 'yearly') ? ` até ${new Date(u.plan_until).toLocaleDateString('pt-BR')}` : ''}
+                    </span>
+                  )}
                   {u.disabled && <span className="badge overdue">Desativada</span>}
                 </div>
                 {u.id !== currentUserId && (
                   <div className="member-actions">
+                    <select
+                      className="select"
+                      style={{ height: 36, width: 'auto', fontSize: 13.5 }}
+                      aria-label={`Plano de ${u.email}`}
+                      value=""
+                      disabled={busy === u.id}
+                      onChange={(e) => {
+                        const [plan, months] = e.target.value.split(':')
+                        if (!plan) return
+                        act(u.id, () => api.adminSetPlan(u.id, plan as PlanId, months ? Number(months) : undefined), `${u.email}: plano ${PLAN_LABEL[plan as PlanId]}`)
+                      }}
+                    >
+                      <option value="">Mudar plano…</option>
+                      <option value="monthly:1">Liberar Mensal (1 mês)</option>
+                      <option value="yearly:12">Liberar Anual (12 meses)</option>
+                      <option value="founder">Fundador (sempre)</option>
+                      <option value="free">Voltar para Gratuito</option>
+                    </select>
                     <button
                       className="btn btn-sm btn-ghost"
                       disabled={busy === u.id}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { BellRing, CarFront, ChartColumn, ChevronDown, HandCoins, House, KeyRound, List, LogOut, MapPinned, Plus, ShieldCheck, UserPlus, UserRound, Warehouse } from 'lucide-react'
+import { BellRing, CarFront, ChartColumn, ChevronDown, Crown, HandCoins, House, KeyRound, List, LogOut, MapPinned, Plus, ShieldCheck, UserPlus, UserRound, Warehouse } from 'lucide-react'
 import { api, type VehicleWithRole } from './lib/api'
 import { currentOdometer } from './lib/calc'
 import { cacheGet, cacheSet, flushQueue, getQueue, isNetworkError, onQueueChange, withQueue } from './lib/offline'
@@ -12,8 +12,12 @@ import { ProfileSheet } from './components/Profile'
 import { Avatar } from './components/Avatar'
 import { Settle } from './screens/Settle'
 import { Admin } from './screens/Admin'
+import { Paywall } from './components/Paywall'
+import { Locked } from './components/Locked'
+import { FREE_LIMITS, PAYWALL_EVENT, PLAN_LABEL, type MyPlan, type PaywallReason } from './lib/plans'
 import { Logo, Spinner } from './components/ui'
 import { Auth } from './screens/Auth'
+import { Landing } from './screens/Landing'
 import { Garage } from './screens/Garage'
 import { History } from './screens/History'
 import { Home } from './screens/Home'
@@ -74,6 +78,26 @@ export default function App() {
 
   useEffect(() => api.onPasswordRecovery(() => setRecovering(true)), [])
 
+  // Rotas simples (sem biblioteca): o caminho da barra de endereço
+  const [path, setPath] = useState(() => window.location.pathname)
+  useEffect(() => {
+    const on = () => setPath(window.location.pathname)
+    window.addEventListener('popstate', on)
+    return () => window.removeEventListener('popstate', on)
+  }, [])
+  const navigate = useCallback((to: string) => {
+    window.history.pushState(null, '', to)
+    setPath(to)
+    window.scrollTo({ top: 0 })
+  }, [])
+  // Depois de entrar, o endereço volta para a raiz do app
+  useEffect(() => {
+    if (user && (path.startsWith('/entrar') || path.startsWith('/cadastro'))) {
+      window.history.replaceState(null, '', '/')
+      setPath('/')
+    }
+  }, [user, path])
+
   // Painel do administrador só aparece para e-mails cadastrados como admin no banco
   useEffect(() => {
     if (!user) {
@@ -82,6 +106,24 @@ export default function App() {
     }
     api.isAdmin().then(setIsAdmin).catch(() => setIsAdmin(false))
   }, [user])
+
+  // Plano da pessoa e quais carros dela têm o plano completo
+  const [plan, setPlan] = useState<MyPlan | null>(null)
+  const [premiumVehicles, setPremiumVehicles] = useState<string[]>([])
+  const [paywall, setPaywall] = useState<PaywallReason | null>(null)
+  const loadPlan = useCallback(async () => {
+    const [p, pv] = await Promise.all([api.myPlan(), api.myPremiumVehicles()])
+    setPlan(p)
+    setPremiumVehicles(pv)
+  }, [])
+  useEffect(() => {
+    if (user) loadPlan().catch(() => {})
+  }, [user, loadPlan])
+  useEffect(() => {
+    const on = (e: Event) => setPaywall((e as CustomEvent<PaywallReason>).detail)
+    window.addEventListener(PAYWALL_EVENT, on)
+    return () => window.removeEventListener(PAYWALL_EVENT, on)
+  }, [])
 
   // Sessão
   useEffect(() => {
@@ -102,6 +144,7 @@ export default function App() {
     }
     setVehicles(list)
     setCurrentId((cur) => (cur && list.some((v) => v.id === cur) ? cur : list[0]?.id ?? null))
+    api.myPremiumVehicles().then(setPremiumVehicles).catch(() => {})
     return list
   }, [])
 
@@ -238,6 +281,25 @@ export default function App() {
     await loadVehicleData()
   }
 
+  // ---------- Limites do plano ----------
+  const userPremium = plan?.premium ?? true
+  const vehiclePremium = premiumVehicles.includes('*') || (!!currentId && premiumVehicles.includes(currentId))
+  const ownedCount = vehicles?.filter((v) => v.role === 'owner').length ?? 0
+
+  function requestAddVehicle() {
+    if (!userPremium && ownedCount >= FREE_LIMITS.vehicles) setPaywall('veiculos')
+    else setSheet({ type: 'vehicle' })
+  }
+  function requestAddDriver(v: VehicleWithRole) {
+    setMenu(null)
+    if (!premiumVehicles.includes('*') && !premiumVehicles.includes(v.id)) setPaywall('motoristas')
+    else setSheet({ type: 'driver', vehicle: v })
+  }
+  function requestAddReminder() {
+    if (!vehiclePremium && reminders.length >= FREE_LIMITS.reminders) setPaywall('lembretes')
+    else setSheet({ type: 'reminder' })
+  }
+
   function go(t: Tab) {
     setReportTrip(null)
     setTab(t)
@@ -246,7 +308,14 @@ export default function App() {
   }
 
   if (user === undefined) return <Spinner />
-  if (user === null) return <Auth />
+  if (user === null) {
+    // Visitante: landing page em "/", login em "/entrar", cadastro em "/cadastro".
+    // Quem chega com código de convite vai direto para o cadastro.
+    if (path.startsWith('/entrar') || path.startsWith('/cadastro') || getPendingCode()) {
+      return <Auth key={path} initialMode={path.startsWith('/cadastro') ? 'signup' : 'signin'} onBack={() => navigate('/')} />
+    }
+    return <Landing go={navigate} />
+  }
 
   const demoBanner = (
     <>
@@ -315,6 +384,16 @@ export default function App() {
           }}
         />
       )}
+      {paywall && (
+        <Paywall
+          reason={paywall}
+          isOwner={paywall === 'veiculos' || vehicle?.role === 'owner'}
+          onClose={() => {
+            setPaywall(null)
+            loadPlan().catch(() => {})
+          }}
+        />
+      )}
       {recovering && (
         <NewPasswordForm
           onCancel={() => setRecovering(false)}
@@ -366,7 +445,7 @@ export default function App() {
                 Vamos começar. Cadastre seu carro ou entre num carro que alguém já cadastrou.
               </p>
             </div>
-            <button className="quick-btn" style={{ flexDirection: 'row', alignItems: 'center', padding: 18 }} onClick={() => setSheet({ type: 'vehicle' })}>
+            <button className="quick-btn" style={{ flexDirection: 'row', alignItems: 'center', padding: 18 }} onClick={() => requestAddVehicle()}>
               <span className="stat-icon k-primary">
                 <CarFront size={20} />
               </span>
@@ -461,7 +540,7 @@ export default function App() {
                       <button
                         onClick={() => {
                           setMenu(null)
-                          setSheet({ type: 'driver', vehicle })
+                          requestAddDriver(vehicle)
                         }}
                         style={{ borderTop: '1px solid var(--line)', borderRadius: 0, marginTop: 4 }}
                       >
@@ -492,6 +571,17 @@ export default function App() {
                     >
                       <UserRound size={17} /> Meu perfil
                     </button>
+                    {plan && (
+                      <button
+                        onClick={() => {
+                          setMenu(null)
+                          if (!plan.premium) setPaywall('geral')
+                        }}
+                      >
+                        <Crown size={17} style={{ color: plan.premium ? 'var(--amber)' : undefined }} /> Plano {PLAN_LABEL[plan.plan]}
+                        {!plan.premium && <span className="badge soon" style={{ marginLeft: 'auto' }}>Upgrade</span>}
+                      </button>
+                    )}
                     <button onClick={() => go('settle')}>
                       <HandCoins size={17} /> Acerto de contas
                     </button>
@@ -520,7 +610,7 @@ export default function App() {
               <Home
                 vehicle={vehicle}
                 driversVersion={driversVersion}
-                onAddDriver={() => setSheet({ type: 'driver', vehicle })}
+                onAddDriver={() => requestAddDriver(vehicle)}
                 onSettle={() => go('settle')}
                 entries={entries}
                 reminders={reminders}
@@ -540,12 +630,13 @@ export default function App() {
               <Reminders
                 reminders={reminders}
                 odometer={odometer}
-                onAdd={() => setSheet({ type: 'reminder' })}
+                onAdd={requestAddReminder}
                 onEdit={(reminder) => setSheet({ type: 'reminder', reminder })}
                 onChanged={(m) => afterSave(m)}
               />
             )}
-            {tab === 'trips' && (
+            {tab === 'trips' && !vehiclePremium && <Locked reason="viagens" onUnlock={() => setPaywall('viagens')} />}
+            {tab === 'trips' && vehiclePremium && (
               <Trips
                 trips={trips}
                 entries={entries}
@@ -563,7 +654,8 @@ export default function App() {
               />
             )}
             {tab === 'admin' && isAdmin && <Admin currentUserId={user.id} onToast={setToast} />}
-            {tab === 'settle' && vehicle && (
+            {tab === 'settle' && vehicle && !vehiclePremium && <Locked reason="acerto" onUnlock={() => setPaywall('acerto')} />}
+            {tab === 'settle' && vehicle && vehiclePremium && (
               <Settle
                 vehicleId={vehicle.id}
                 userId={user.id}
@@ -576,7 +668,7 @@ export default function App() {
               />
             )}
             {tab === 'reports' && (
-              <Reports entries={entries} trips={trips} vehicle={vehicle} initialTrip={reportTrip} />
+              <Reports entries={entries} trips={trips} vehicle={vehicle} initialTrip={reportTrip} premium={vehiclePremium} onLocked={setPaywall} />
             )}
             {tab === 'garage' && (
               <Garage
@@ -585,10 +677,10 @@ export default function App() {
                 currentId={currentId}
                 odometerOf={(v) => (v.id === currentId ? odometer : v.initial_odometer)}
                 onSelect={setCurrentId}
-                onAddVehicle={() => setSheet({ type: 'vehicle' })}
+                onAddVehicle={() => requestAddVehicle()}
                 onJoin={() => setSheet({ type: 'join' })}
                 onEditVehicle={(v) => setSheet({ type: 'vehicle', vehicle: v })}
-                onAddDriver={(v) => setSheet({ type: 'driver', vehicle: v })}
+                onAddDriver={(v) => requestAddDriver(v)}
                 driversVersion={driversVersion}
                 onEditProfile={() => setSheet({ type: 'profile' })}
                 onChanged={(m) => afterSave(m)}

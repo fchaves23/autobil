@@ -2,6 +2,9 @@ export interface AdminOverview {
   users: number
   users_30d: number
   active_7d: number
+  paying_monthly?: number
+  paying_yearly?: number
+  founders?: number
   vehicles: number
   entries: number
   entries_30d: number
@@ -20,6 +23,8 @@ export interface AdminUser {
   is_admin: boolean
   vehicles: number
   entries: number
+  plan?: string
+  plan_until?: string | null
 }
 
 export interface AdminVehicle {
