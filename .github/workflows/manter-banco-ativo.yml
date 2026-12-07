@@ -1,0 +1,23 @@
+# Mantém o banco do Autobil acordado: no plano grátis o Supabase pausa
+# projetos sem uso por ~7 dias. Uma consulta por dia já evita isso.
+# (Se o projeto passar para o plano Pro, este arquivo pode ser apagado.)
+name: Manter banco ativo
+
+on:
+  schedule:
+    - cron: '17 9 * * *' # todo dia às 06:17 (horário de Brasília)
+  workflow_dispatch: {} # permite rodar na mão pela aba Actions
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Consultar o banco
+        run: |
+          set -a; . ./.env.production; set +a
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 \
+            "$VITE_SUPABASE_URL/rest/v1/vehicles?select=id&limit=1" \
+            -H "apikey: $VITE_SUPABASE_ANON_KEY")
+          echo "Resposta do banco: $code"
+          test "$code" = "200"
